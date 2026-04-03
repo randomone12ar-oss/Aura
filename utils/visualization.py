@@ -6,6 +6,7 @@ Draws bounding boxes, tracking trails, accident alerts, and a live dashboard HUD
 import cv2
 import numpy as np
 import time
+import math
 
 
 # ── Color scheme ──
@@ -135,59 +136,98 @@ def draw_accident_alert(frame, accident_event, severity):
 
 def draw_dashboard(frame, stats):
     """
-    Draw a semi-transparent HUD overlay with live stats.
-
-    Args:
-        frame: BGR image
-        stats: dict with keys:
-            - vehicle_count (int)
-            - active_tracks (int)
-            - fps (float)
-            - accidents_total (int)
-            - current_alert (str or None)
+    Draw a sleek, compact, high-tech HUD overlay with live stats.
     """
     h, w = frame.shape[:2]
 
-    # Dashboard panel (bottom-left)
-    panel_w = 280
-    panel_h = 160
-    panel_x = 10
-    panel_y = h - panel_h - 10
+    # Ultra-Compact Dashboard panel dimensions
+    panel_w = 160
+    panel_h = 100
+    panel_x = w - panel_w - 10
+    panel_y = 10
 
-    # Semi-transparent background
+    # 1. Semi-transparent blurred glassmorphism background
     overlay = frame.copy()
+    
+    # Modern dark theme background with a hint of blue
     cv2.rectangle(overlay, (panel_x, panel_y),
                   (panel_x + panel_w, panel_y + panel_h),
-                  (30, 30, 30), -1)
-    cv2.addWeighted(overlay, 0.7, frame, 0.3, 0, frame)
+                  (15, 15, 25), -1)
+    
+    # Render overlay (75% opacity)
+    cv2.addWeighted(overlay, 0.75, frame, 0.25, 0, frame)
 
-    # Border
+    # 2. Techy Borders & Accents
+    accent_color = (255, 170, 0)
     cv2.rectangle(frame, (panel_x, panel_y),
                   (panel_x + panel_w, panel_y + panel_h),
-                  (100, 100, 100), 1)
+                  accent_color, 1)
+                  
+    # Corner brackets
+    L = 6
+    thick = 1
+    # Top-left
+    cv2.line(frame, (panel_x, panel_y), (panel_x + L, panel_y), accent_color, thick)
+    cv2.line(frame, (panel_x, panel_y), (panel_x, panel_y + L), accent_color, thick)
+    # Bottom-right
+    cv2.line(frame, (panel_x + panel_w, panel_y + panel_h), (panel_x + panel_w - L, panel_y + panel_h), accent_color, thick)
+    cv2.line(frame, (panel_x + panel_w, panel_y + panel_h), (panel_x + panel_w, panel_y + panel_h - L), accent_color, thick)
 
-    # Title
-    cv2.putText(frame, "AURA Dashboard", (panel_x + 10, panel_y + 22),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 200, 255), 1, cv2.LINE_AA)
+    # 3. Header Title
+    cv2.putText(frame, "AURA CMD", (panel_x + 6, panel_y + 15),
+                cv2.FONT_HERSHEY_DUPLEX, 0.35, (255, 255, 255), 1, cv2.LINE_AA)
+    
+    # Separator line
+    cv2.line(frame, (panel_x + 5, panel_y + 20), (panel_x + panel_w - 5, panel_y + 20), (80, 80, 80), 1)
 
-    # Stats
-    y_offset = panel_y + 48
-    line_height = 26
+    # 4. Stats with visual mini-bars
+    y_offset = panel_y + 35
+    line_height = 13
+    
+    vc = stats.get('vehicle_count', 0)
+    at = stats.get('active_tracks', 0)
+    fps_val = stats.get('fps', 0)
+    acc = stats.get('accidents_total', 0)
 
-    stats_lines = [
-        (f"Vehicles Detected : {stats.get('vehicle_count', 0)}", (200, 200, 200)),
-        (f"Active Tracks     : {stats.get('active_tracks', 0)}", (200, 200, 200)),
-        (f"FPS               : {stats.get('fps', 0):.1f}", (200, 200, 200)),
-        (f"Total Accidents   : {stats.get('accidents_total', 0)}", (100, 100, 255)),
-    ]
+    # Helper to draw a status line with a tiny progress bar
+    def draw_stat_row(label, val_str, bar_pct, color, y):
+        # Text label
+        cv2.putText(frame, label, (panel_x + 6, y),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.3, (200, 200, 200), 1, cv2.LINE_AA)
+        
+        # Text value
+        cv2.putText(frame, val_str, (panel_x + 65, y),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.3, (255, 255, 255), 1, cv2.LINE_AA)
+        
+        # Bar line
+        bar_x = panel_x + 105
+        bar_w = 45
+        cv2.rectangle(frame, (bar_x, y - 5), (bar_x + bar_w, y - 2), (50, 50, 50), -1)
+        if bar_pct > 0:
+            fill_w = int(bar_w * bar_pct)
+            cv2.rectangle(frame, (bar_x, y - 5), (bar_x + fill_w, y - 2), color, -1)
 
-    for text, color in stats_lines:
-        cv2.putText(frame, text, (panel_x + 12, y_offset),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1, cv2.LINE_AA)
-        y_offset += line_height
+    draw_stat_row("Vehicles:", f"{vc}", min(vc/50.0, 1.0), (0, 255, 0), y_offset)
+    y_offset += line_height
+    draw_stat_row("Tracks:", f"{at}", min(at/50.0, 1.0), (0, 200, 255), y_offset)
+    y_offset += line_height
+    draw_stat_row("FPS:", f"{fps_val:.1f}", min(fps_val/60.0, 1.0), (255, 255, 100), y_offset)
+    y_offset += line_height
 
-    # Current alert status
+    # Accidents total (Make it pop if > 0)
+    acc_color = (0, 0, 255) if acc > 0 else (100, 100, 100)
+    draw_stat_row("Crashes:", f"{acc}", min(acc/5.0, 1.0) if acc > 0 else 0, acc_color, y_offset)
+    
+    # 5. Pulsing Alert footer
     alert = stats.get("current_alert")
     if alert:
-        cv2.putText(frame, f"ALERT: {alert}", (panel_x + 12, y_offset),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 0, 255), 1, cv2.LINE_AA)
+        pulse = (math.sin(time.time() * 8) + 1) / 2  # 0 to 1
+        a_color = (0, int(100 + 155 * pulse), 255)  # Pulsing red/orange
+        
+        # Red footer background
+        cv2.rectangle(frame, (panel_x, panel_y + panel_h - 15),
+                      (panel_x + panel_w, panel_y + panel_h),
+                      (0, 0, 50), -1)
+                      
+        cv2.putText(frame, f"WARN: {alert}", (panel_x + 6, panel_y + panel_h - 4),
+                    cv2.FONT_HERSHEY_TRIPLEX, 0.3, a_color, 1, cv2.LINE_AA)

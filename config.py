@@ -29,10 +29,13 @@ TRACK_HISTORY_LENGTH = 30   # Number of past positions to store per track
 # ──────────────────────────────────────────────
 # Accident Detection
 # ──────────────────────────────────────────────
-SPEED_DROP_THRESHOLD = 0.7      # 70% speed drop → suspicious
-OVERLAP_IOU_THRESHOLD = 0.15    # IoU between two vehicles → collision candidate
-DIRECTION_CHANGE_THRESHOLD = 90 # Degrees of direction change → abnormal
-ACCIDENT_COOLDOWN_FRAMES = 90   # Ignore re-triggers for N frames after an accident
+SPEED_DROP_THRESHOLD = 0.5      # 50% speed drop → suspicious
+OVERLAP_IOU_THRESHOLD = 0.45    # IoU between two vehicles → collision candidate
+DIRECTION_CHANGE_THRESHOLD = 140 # Degrees of direction change → abnormal
+ACCIDENT_COOLDOWN_FRAMES = 200  # Ignore re-triggers for N frames after an accident
+GLOBAL_ACCIDENT_COOLDOWN = 250  # (8s at 30fps) Prevents double-counting, but allows 2nd distinct crash
+MIN_SPEED_FOR_ACCIDENT = 40.0   # At least one vehicle must be moving this fast (px/s)
+MIN_SIGNALS_REQUIRED = 2        # Need at least 2 of 3 signals (overlap + speed_drop + dir_change)
 
 # ──────────────────────────────────────────────
 # Risk Prediction

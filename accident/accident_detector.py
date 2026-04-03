@@ -91,15 +91,21 @@ class AccidentDetector:
         iou_thresh=None,
         angle_change_thresh=None,
         cooldown_frames=None,
+        min_speed=None,
+        min_signals=None,
     ):
         self.speed_drop_thresh = speed_drop_thresh or config.SPEED_DROP_THRESHOLD
         self.iou_thresh = iou_thresh or config.OVERLAP_IOU_THRESHOLD
         self.angle_change_thresh = angle_change_thresh or config.DIRECTION_CHANGE_THRESHOLD
         self.cooldown_frames = cooldown_frames or config.ACCIDENT_COOLDOWN_FRAMES
+        self.global_cooldown = getattr(config, "GLOBAL_ACCIDENT_COOLDOWN", 300)
+        self.min_speed = min_speed if min_speed is not None else getattr(config, "MIN_SPEED_FOR_ACCIDENT", 40.0)
+        self.min_signals = min_signals if min_signals is not None else getattr(config, "MIN_SIGNALS_REQUIRED", 2)
 
         # Track which vehicle pairs recently triggered, to avoid re-triggers
         # Key: frozenset({id1, id2}), Value: frame_number of last trigger
         self._recent_accidents = {}
+        self._last_global_accident_frame = -9999
 
         # Track previous speeds per vehicle for speed-drop detection
         self._prev_speeds = {}
@@ -107,9 +113,11 @@ class AccidentDetector:
         self.frame_count = 0
 
         print("[ACCIDENT] Accident detector initialized")
-        print(f"  Speed drop threshold: {self.speed_drop_thresh:.0%}")
+        print(f"  Speed drop threshold : {self.speed_drop_thresh:.0%}")
         print(f"  Overlap IoU threshold: {self.iou_thresh}")
-        print(f"  Direction change threshold: {self.angle_change_thresh} deg")
+        print(f"  Direction change     : {self.angle_change_thresh} deg")
+        print(f"  Minimum speed gate   : {self.min_speed} px/s")
+        print(f"  Signals required     : {self.min_signals} of 3")
 
     def detect(self, tracked_vehicles, tracker):
         """
@@ -126,6 +134,13 @@ class AccidentDetector:
         accidents = []
 
         if len(tracked_vehicles) < 2:
+            return accidents
+            
+        # Global cooldown to prevent ID-loss double counting
+        if self.frame_count - self._last_global_accident_frame < self.global_cooldown:
+            # Still update previous speeds for next frame even if skipping
+            for (tid, *_, cls) in tracked_vehicles:
+                self._prev_speeds[tid] = tracker.get_speed(tid)
             return accidents
 
         # Clean up old cooldowns
@@ -150,23 +165,34 @@ class AccidentDetector:
             box1 = (x1_1, y1_1, x2_1, y2_1)
             box2 = (x1_2, y1_2, x2_2, y2_2)
 
+            # Get speeds
+            speed1 = tracker.get_speed(tid1)
+            speed2 = tracker.get_speed(tid2)
+            
+            prev_speed1 = self._prev_speeds.get(tid1, speed1)
+            prev_speed2 = self._prev_speeds.get(tid2, speed2)
+
+            # ── Pre-filter: Was at least one moving fast prior to overlap? ──
+            max_prev = max(prev_speed1, prev_speed2)
+            if max_prev < self.min_speed:
+                continue  # Neither was moving fast enough before
+
+            # ── Pre-filter: Ignore impossible speeds (Tracking ID swaps) ──
+            max_current = max(speed1, speed2)
+            if max_current > 150.0 or max_prev > 150.0:
+                continue  # Speed too high to be real (centroid jumped due to ID swap)
+
             # ── Signal 1: Bounding box overlap ──
             iou = compute_iou(box1, box2)
             has_overlap = iou > self.iou_thresh
 
             # ── Signal 2: Sudden speed drop ──
-            speed1 = tracker.get_speed(tid1)
-            speed2 = tracker.get_speed(tid2)
-
-            prev_speed1 = self._prev_speeds.get(tid1, speed1)
-            prev_speed2 = self._prev_speeds.get(tid2, speed2)
-
             speed_drop1 = (
-                prev_speed1 > 20 and  # Was moving
+                prev_speed1 > self.min_speed and  # Was moving fast
                 speed1 < prev_speed1 * (1 - self.speed_drop_thresh)
             )
             speed_drop2 = (
-                prev_speed2 > 20 and
+                prev_speed2 > self.min_speed and
                 speed2 < prev_speed2 * (1 - self.speed_drop_thresh)
             )
             has_speed_drop = speed_drop1 or speed_drop2
@@ -180,13 +206,11 @@ class AccidentDetector:
                 (dir_change2 is not None and dir_change2 > self.angle_change_thresh)
             )
 
-            # ── Decision: Combine signals ──
-            is_accident = (
-                (has_overlap and has_speed_drop) or
-                (has_overlap and has_dir_change)
-            )
+            # ── Decision: Count how many signals fired ──
+            signal_count = sum([has_overlap, has_speed_drop, has_dir_change])
 
-            if is_accident:
+            if signal_count >= self.min_signals and has_overlap:
+                # Overlap MUST be one of the signals (can't have accident without proximity)
                 event = AccidentEvent(
                     vehicle_ids=[tid1, tid2],
                     frame_number=self.frame_count,
@@ -199,6 +223,7 @@ class AccidentDetector:
                 )
                 accidents.append(event)
                 self._recent_accidents[pair_key] = self.frame_count
+                self._last_global_accident_frame = self.frame_count
                 print(f"\n{event}\n")
 
         # Update previous speeds for next frame

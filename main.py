@@ -119,8 +119,17 @@ def main():
         print(f"  Saving output to: {out_path}")
 
     # ── Main loop ──
+    if not args.no_display:
+        window_name = "AURA - Accident Detection System"
+        cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
+        # Attempt to start it out reasonably large on screen
+        startup_w = min(config.DISPLAY_WIDTH, max(frame_w, 1280))
+        startup_h = int(startup_w * (frame_h / max(frame_w, 1)))
+        cv2.resizeWindow(window_name, startup_w, startup_h)
+
     print(f"\n{'=' * 60}")
     print("  AURA is running! Press 'q' to quit, 's' to screenshot")
+    print("  (You can now maximize the video window to fill your screen)")
     print(f"{'=' * 60}\n")
 
     frame_count = 0
@@ -198,28 +207,17 @@ def main():
                 # Progress indicator
                 if total_frames > 0 and frame_count % 30 == 0:
                     progress = frame_count / total_frames * 100
-                    print(
-                        f"\r  [{'#' * int(progress / 5)}{'-' * (20 - int(progress / 5))}] "
-                        f"{progress:.0f}% | Frame {frame_count}/{total_frames} | "
-                        f"Vehicles: {len(tracks)} | FPS: {fps:.1f} | "
-                        f"Accidents: {total_accidents}",
-                        end="", flush=True,
-                    )
+                    # print(
+                    #     f"\r  [{'#' * int(progress / 5)}{'-' * (20 - int(progress / 5))}] "
+                    #     f"{progress:.0f}% | Frame {frame_count}/{total_frames} | "
+                    #     f"Vehicles: {len(tracks)} | FPS: {fps:.1f} | "
+                    #     f"Accidents: {total_accidents}",
+                    #     end="", flush=True,
+                    # )
 
             # ── Display ──
             if not args.no_display:
-                # Resize for display if needed
-                display_frame = frame
-                if frame_w > config.DISPLAY_WIDTH or frame_h > config.DISPLAY_HEIGHT:
-                    scale = min(
-                        config.DISPLAY_WIDTH / frame_w,
-                        config.DISPLAY_HEIGHT / frame_h
-                    )
-                    new_w = int(frame_w * scale)
-                    new_h = int(frame_h * scale)
-                    display_frame = cv2.resize(frame, (new_w, new_h))
-
-                cv2.imshow("AURA - Accident Detection System", display_frame)
+                cv2.imshow("AURA - Accident Detection System", frame)
 
                 key = cv2.waitKey(1) & 0xFF
                 if key == ord('q'):

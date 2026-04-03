@@ -100,7 +100,7 @@ class VehicleTracker:
 
         return tracked_vehicles
 
-    def get_speed(self, track_id, n_frames=5):
+    def get_speed(self, track_id, n_frames=15):
         """
         Calculate pixel-space speed for a tracked vehicle.
 
@@ -162,7 +162,7 @@ class VehicleTracker:
         angle = math.degrees(math.atan2(dy, dx)) % 360
         return angle
 
-    def get_direction_change(self, track_id, n_frames=10):
+    def get_direction_change(self, track_id, n_frames=20):
         """
         Calculate how much the direction has changed recently.
 
@@ -184,7 +184,11 @@ class VehicleTracker:
         dx2 = recent[-1][0] - recent[mid][0]
         dy2 = recent[-1][1] - recent[mid][1]
 
-        if (abs(dx1) < 1e-6 and abs(dy1) < 1e-6) or (abs(dx2) < 1e-6 and abs(dy2) < 1e-6):
+        # Require minimum displacement to avoid noise-driven angles
+        min_disp = 5.0  # pixels
+        disp1 = math.sqrt(dx1 * dx1 + dy1 * dy1)
+        disp2 = math.sqrt(dx2 * dx2 + dy2 * dy2)
+        if disp1 < min_disp or disp2 < min_disp:
             return None
 
         angle1 = math.degrees(math.atan2(dy1, dx1))
