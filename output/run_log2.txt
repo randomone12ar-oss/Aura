@@ -1,0 +1,75 @@
+python : C:\Users\aryan\Ap
+pData\Local\Programs\Pytho
+n\Python314\Lib\site-packa
+ges\deep_sort_realtime\emb
+edder\embedder_pytorch.py:
+6: UserWarning: 
+pkg_resources is 
+deprecated as an API. See 
+https://setuptools.pypa.io
+/en/latest/pkg_resources.h
+tml. The pkg_resources 
+package is slated for 
+removal as early as 
+2025-11-30. Refrain from 
+using this package or pin 
+to Setuptools<81.
+At line:1 char:1
++ python main.py --source 
+data/test_video.mp4 
+--no-display 2>&1 | ForEa 
+...
++ ~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~
+    + CategoryInfo        
+      : NotSpecified: (C  
+  :\Users\aryan\... Set   
+ uptools<81.:String) [    
+], RemoteException
+    + FullyQualifiedError 
+   Id : NativeCommandErr  
+  or
+ 
+  import pkg_resources
+============================================================
+  AURA - Automated Urban Road Accident Detection
+  Pipeline: Camera -> Detection -> Tracking -> Accident -> Risk -> Alert
+============================================================
+
+[MAIN] Source: data/test_video.mp4
+
+--- Initializing Modules ---
+[DETECTOR] Loading YOLO model: yolov8n.pt
+[DETECTOR] Model loaded successfully. Device: cpu
+[TRACKER] DeepSORT tracker initialized
+[ACCIDENT] Accident detector initialized
+  Speed drop threshold: 70%
+  Overlap IoU threshold: 0.15
+  Direction change threshold: 90 deg
+[RISK] Model loaded from C:\Users\aryan\project\Aura\models\risk_model.pkl
+[ALERT] [INFO] SMS disabled (no Twilio credentials in env)
+[ALERT] [INFO] Email disabled (no credentials in env)
+[ALERT] Active channels: ['console']
+
+--- Opening Video Source ---
+  Resolution: 768x432
+  FPS: 12.5
+  Total frames: 377
+  Duration: 30.2s
+
+============================================================
+  AURA is running! Press 'q' to quit, 's' to screenshot
+============================================================
+
+
+[MAIN] End of video reached.
+
+============================================================
+  AURA Session Summary
+============================================================
+  Total frames processed : 377
+  Total accidents detected: 0
+  Video duration processed: 30.2s
+  Average processing FPS  : 29.7
+============================================================
