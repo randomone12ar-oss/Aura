@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+*.whl
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+models/*.pkl
+
+# Video / Output files
+data/*.mp4
+data/*.avi
+output/*.mp4
+output/*.avi
+output/*.txt
+
+# Logs
+*.log
+
+# Embedded repo (submodule artifact)
+Aura/
